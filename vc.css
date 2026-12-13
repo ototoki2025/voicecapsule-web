@@ -1,0 +1,209 @@
+/* ===== ボイスカプセル 共通スタイル =====
+   どの画面サイズでも、Canvaで作った縦長画像（1080×1920 = 9:16）を
+   そのままの比率で表示し、透明ボタンの位置がずれないようにする。 */
+
+:root {
+  /* 画面（スマホ枠）の横幅：画面に収まる最大の 9:16 */
+  --w: min(100vw, calc(100vh * 9 / 16));
+  --brown: #9f8d75;
+  --brown-dark: #7d6c58;
+  --ink: #5b4f43;
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
+}
+@supports (height: 100dvh) {
+  :root { --w: min(100vw, calc(100dvh * 9 / 16)); }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #efe7dd;
+  font-family: var(--serif);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+
+/* 枠の外側：同じ画像をぼかして敷く（スマホでも上下の余白が自然になる） */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -40px;
+  background: var(--bg) center / cover no-repeat;
+  filter: blur(24px) brightness(1.04);
+  opacity: .75;
+  z-index: -1;
+}
+
+/* スマホ枠 */
+.screen {
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 16 / 9);
+  background: var(--bg) center / 100% 100% no-repeat;
+  font-size: calc(var(--w) / 26);
+  overflow: hidden;
+}
+
+/* PCなど横に余裕がある画面では、スマホのような枠に見せる */
+@media (min-width: 700px) and (min-height: 500px) {
+  :root { --w: min(430px, calc(100vh * 9 / 16 - 40px)); }
+  @supports (height: 100dvh) {
+    :root { --w: min(430px, calc(100dvh * 9 / 16 - 40px)); }
+  }
+  .screen {
+    border-radius: 28px;
+    box-shadow: 0 20px 60px rgba(80, 60, 40, .28), 0 0 0 8px rgba(255, 255, 255, .55);
+  }
+}
+
+/* 画像の上に重ねる透明ボタン */
+.hit {
+  position: absolute;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 999px;
+  transition: background-color .15s, transform .15s;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hit:active { background: rgba(60, 40, 20, .12); }
+.hit.circle { border-radius: 50%; }
+.hit:focus-visible { outline: 2px solid var(--brown-dark); outline-offset: 2px; }
+
+/* 戻るボタン（説明ページ用） */
+.back {
+  position: absolute;
+  top: 2.2%;
+  left: 4%;
+  padding: .35em .9em;
+  font-size: .85em;
+  font-family: var(--serif);
+  color: var(--ink);
+  text-decoration: none;
+  background: rgba(255, 255, 255, .78);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+  z-index: 5;
+}
+
+/* 茶色のボタン（画像のデザインに合わせた色） */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  padding: .55em 1.4em;
+  font-family: var(--serif);
+  font-size: 1em;
+  color: #fff;
+  background: var(--brown);
+  border: 0;
+  border-radius: .5em;
+  cursor: pointer;
+  letter-spacing: .05em;
+  box-shadow: 0 2px 6px rgba(80, 60, 40, .18);
+}
+.pill:active { background: var(--brown-dark); }
+.pill.ghost {
+  color: var(--ink);
+  background: rgba(255, 255, 255, .8);
+}
+
+/* 画面中央に出すお知らせ */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 238, 230, .82);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  z-index: 20;
+  text-align: center;
+}
+.overlay.show { display: flex; }
+.overlay .card {
+  width: 78%;
+  padding: 1.6em 1.2em;
+  background: rgba(255, 255, 255, .92);
+  border-radius: 1em;
+  box-shadow: 0 10px 30px rgba(80, 60, 40, .18);
+  line-height: 1.7;
+}
+.overlay .card p { margin: 0 0 1em; }
+.overlay .card .pill + .pill { margin-left: .5em; }
+
+/* 小さなお知らせ（下からふわっと） */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  transform: translate(-50%, 20px);
+  padding: .6em 1.2em;
+  font-size: .85em;
+  color: #fff;
+  background: rgba(91, 79, 67, .9);
+  border-radius: 999px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s, transform .25s;
+  z-index: 30;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 記憶中のくるくる */
+.spinner {
+  width: 3.2em;
+  height: 3.2em;
+  margin: 0 auto 1em;
+  border-radius: 50%;
+  border: .3em solid rgba(159, 141, 117, .25);
+  border-top-color: var(--brown);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 再生中・録音中の波紋 */
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+.ripple.on::before,
+.ripple.on::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--brown);
+  animation: ripple 2s ease-out infinite;
+}
+.ripple.on::after { animation-delay: 1s; }
+.ripple.on { opacity: 1; }
+@keyframes ripple {
+  from { transform: scale(1); opacity: .7; }
+  to { transform: scale(1.7); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple.on::before, .ripple.on::after, .spinner { animation-duration: 3s; }
+}

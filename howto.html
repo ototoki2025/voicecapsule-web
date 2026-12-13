@@ -1,22 +1,16 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>取り扱い説明書</title>
-  <style>
-    body {
-      margin: 0;
-      width: 100vw;
-      height: 100vh;
-      background-image: url("top4.jpg");
-      background-size: cover;
-      background-position: center;
-      background-color: #e8dccb;
-      font-family: "Hiragino Sans", sans-serif;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#e8dccb">
+<title>取り扱い説明書</title>
+<link rel="stylesheet" href="vc.css">
+<style>:root { --bg: url('top4.jpg'); }</style>
 </head>
 <body>
+<main class="screen" aria-label="取り扱い説明書">
+  <a class="back" href="index.html" onclick="if (document.referrer.indexOf(location.origin) === 0) { history.back(); return false; }">‹ もどる</a>
+</main>
 </body>
 </html>
