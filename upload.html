@@ -2,85 +2,220 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#efe7dd">
 <title>Voicecapsule - アップロード</title>
-
+<link rel="stylesheet" href="vc.css">
 <style>
-body {
-  margin: 0;
-  padding: 0;
-  width: 100vw;
-  height: 100vh;
-  background-image: url('top2.jpg'); /* アップロード用画像 */
-  background-size: cover;
-  background-position: center;
-  background-color: #f2e9df;
-  font-family: 'Hiragino Sans', sans-serif;
-}
+:root { --bg: url('top2.jpg'); }
 
-/* 非表示のファイル入力 */
-#fileInput {
-  display: none;
-}
+#fileInput { display: none; }
 
-/* 透明ボタン共通 */
-.btn {
+/* 「ファイルを選択」と「記憶する」の間の空きスペース */
+.middle {
   position: absolute;
-  display: block;
-  opacity: 0;
+  top: 46.8%;
+  left: 8%;
+  width: 84%;
+  height: 12.6%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  text-align: center;
 }
+.status {
+  min-height: 1.5em;
+  font-size: .9em;
+  line-height: 1.5;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status .ok { color: var(--brown-dark); font-weight: bold; }
+.status button {
+  margin-left: .4em;
+  padding: .1em .7em;
+  font: inherit;
+  font-size: .9em;
+  color: var(--ink);
+  background: rgba(255, 255, 255, .85);
+  border: 1px solid rgba(159, 141, 117, .5);
+  border-radius: 999px;
+  cursor: pointer;
+}
+#btn-rec { font-size: .92em; }
+#btn-rec .dot {
+  width: .6em; height: .6em; border-radius: 50%;
+  background: #fff;
+}
+#btn-rec.recording { background: #b4584a; }
+#btn-rec.recording .dot { animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
 
-/* ファイル選択ボタン */
-#btn-file {
-  top: 38%;       /* ← 画像に合わせて調整 */
-  left: 25%;
-  width: 50%;
-  height: 16%;
-}
-
-/* 記憶するボタン */
-#btn-save {
-  top: 68%;
-  left: 30%;
-  width: 40%;
-  height: 12%;
-}
+/* 記憶する（未選択のときは少し薄く） */
+#btn-save.disabled { background: rgba(245, 238, 230, .45); }
+#save-ripple { top: 60.6%; left: 40.2%; width: 21.2%; height: 12%; }
 </style>
 </head>
 
 <body>
+<main class="screen" aria-label="思い出を記憶する">
 
-<!-- ファイル選択 -->
-<label id="btn-file" class="btn">
-  <input type="file" id="fileInput" accept="audio/*,video/*">
-</label>
+  <!-- ファイル選択（雲のアイコン＋ボタン全体） -->
+  <label id="btn-file" class="hit" aria-label="ファイルを選択"
+         style="top:29%; left:26.9%; width:46.2%; height:17.2%; border-radius:1em;">
+    <input type="file" id="fileInput" accept="audio/*,video/*">
+  </label>
 
-<!-- 保存 -->
-<a id="btn-save" class="btn" href="#"></a>
+  <div class="middle">
+    <div class="status" id="status">音声・動画を選ぶか、その場で録音できます</div>
+    <button class="pill" id="btn-rec" type="button"><span class="dot"></span><span id="rec-label">その場で録音する</span></button>
+  </div>
 
+  <!-- 記憶する -->
+  <div id="save-ripple" class="ripple"></div>
+  <button id="btn-save" class="hit circle disabled" type="button" aria-label="記憶する"
+          style="top:60.6%; left:40.2%; width:21.2%; height:12%;"></button>
+
+  <div id="logo" class="hit circle" aria-hidden="true"
+       style="top:1.8%; left:82%; width:16%; height:9%;"></div>
+
+  <!-- 記憶中の表示 -->
+  <div class="overlay" id="saving">
+    <div class="card">
+      <div class="spinner"></div>
+      <p id="saving-text" style="margin:0">思い出を記憶しています…</p>
+    </div>
+  </div>
+
+  <audio id="preview" preload="metadata"></audio>
+</main>
+
+<script src="vc.js"></script>
 <script>
-let selectedFile = null;
+const fileInput = document.getElementById('fileInput');
+const statusEl = document.getElementById('status');
+const recBtn = document.getElementById('btn-rec');
+const recLabel = document.getElementById('rec-label');
+const saveBtn = document.getElementById('btn-save');
+const preview = document.getElementById('preview');
 
-document.getElementById('fileInput').addEventListener('change', (e) => {
-  selectedFile = e.target.files[0];
-});
+let selected = null;   // { blob, type, name }
+let previewURL = null;
 
-document.getElementById('btn-save').addEventListener('click', () => {
-  if (!selectedFile) {
-    alert('ファイルを選択してください');
+function setSelected(rec, label) {
+  selected = rec;
+  if (previewURL) URL.revokeObjectURL(previewURL);
+  previewURL = URL.createObjectURL(rec.blob);
+  preview.src = previewURL;
+
+  statusEl.innerHTML = '';
+  const ok = document.createElement('span');
+  ok.className = 'ok';
+  ok.textContent = '✓ ' + label;
+  const listen = document.createElement('button');
+  listen.type = 'button';
+  listen.textContent = '▶ 試聴';
+  listen.addEventListener('click', () => {
+    if (preview.paused) { preview.currentTime = 0; preview.play(); listen.textContent = '■ 停止'; }
+    else { preview.pause(); listen.textContent = '▶ 試聴'; }
+  });
+  preview.onended = () => { listen.textContent = '▶ 試聴'; };
+  statusEl.append(ok, listen);
+
+  saveBtn.classList.remove('disabled');
+  document.getElementById('save-ripple').classList.add('on');
+}
+
+/* ---- ファイルを選ぶ ---- */
+fileInput.addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > 200 * 1024 * 1024) {
+    VC.toast('ファイルが大きすぎます（200MBまで）');
     return;
   }
+  const short = f.name.length > 14 ? f.name.slice(0, 12) + '…' : f.name;
+  setSelected({ blob: f, type: f.type || '', name: f.name }, short);
+});
 
-  // 一時保存（デモ用）
-  localStorage.setItem(
-    'voiceURL',
-    URL.createObjectURL(selectedFile)
-  );
+/* ---- その場で録音する ---- */
+let recorder = null, chunks = [], recStart = 0, recTimer = null, stream = null;
 
-  // 再生ページへ
-  window.location.href = 'play.html';
+function pickMime() {
+  if (!window.MediaRecorder) return null;
+  const list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
+  for (const m of list) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+
+async function startRec() {
+  const mime = pickMime();
+  if (mime === null || !navigator.mediaDevices) {
+    VC.toast('この端末では録音できません。ファイルを選んでください');
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    VC.toast('マイクの使用が許可されませんでした');
+    return;
+  }
+  chunks = [];
+  recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    const type = recorder.mimeType || mime || 'audio/webm';
+    const blob = new Blob(chunks, { type });
+    const sec = (Date.now() - recStart) / 1000;
+    if (blob.size === 0) { VC.toast('録音できませんでした。もう一度お試しください'); return; }
+    setSelected({ blob, type, name: '録音' }, `録音しました（${VC.fmt(sec)}）`);
+  };
+  recorder.start();
+  recStart = Date.now();
+  recBtn.classList.add('recording');
+  recLabel.textContent = '録音を止める 0:00';
+  statusEl.textContent = '録音しています…';
+  recTimer = setInterval(() => {
+    recLabel.textContent = '録音を止める ' + VC.fmt((Date.now() - recStart) / 1000);
+  }, 250);
+}
+
+function stopRec() {
+  clearInterval(recTimer);
+  recBtn.classList.remove('recording');
+  recLabel.textContent = 'もう一度録音する';
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+}
+
+recBtn.addEventListener('click', () => {
+  if (recorder && recorder.state === 'recording') stopRec();
+  else { preview.pause(); startRec(); }
+});
+
+/* ---- 記憶する ---- */
+saveBtn.addEventListener('click', async () => {
+  if (recorder && recorder.state === 'recording') { VC.toast('先に録音を止めてください'); return; }
+  if (!selected) { VC.toast('ファイルを選ぶか、録音してください'); return; }
+
+  preview.pause();
+  document.getElementById('saving').classList.add('show');
+  const minWait = new Promise((r) => setTimeout(r, 1600)); // 「記憶している」感を見せる
+  try {
+    await VC.save({ ...selected, savedAt: Date.now() });
+    await minWait;
+    document.getElementById('saving-text').textContent = '記憶しました';
+    document.querySelector('#saving .spinner').style.visibility = 'hidden';
+    setTimeout(() => { location.href = 'play.html'; }, 900);
+  } catch (err) {
+    document.getElementById('saving').classList.remove('show');
+    VC.toast('記憶できませんでした。もう一度お試しください');
+  }
 });
 </script>
-
 </body>
 </html>

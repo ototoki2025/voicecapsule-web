@@ -2,86 +2,131 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#efe7dd">
 <title>Voicecapsule - 再生</title>
-
+<link rel="stylesheet" href="vc.css">
 <style>
-body {
-  margin: 0;
-  padding: 0;
-  width: 100vw;
-  height: 100vh;
-  background-image: url('top3.jpg'); /* ← 今回の画像 */
-  background-size: cover;
-  background-position: center;
-  background-color: #f2e9df;
-  font-family: 'Hiragino Sans', sans-serif;
-}
+:root { --bg: url('top3.jpg'); }
 
-/* audioは非表示 */
-audio {
-  display: none;
-}
-
-/* 透明ボタン共通 */
-.btn {
+/* 再生用（画面には出さない） */
+#player {
   position: absolute;
+  width: 1px; height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#play-ripple { top: 44%; left: 39.4%; width: 21.2%; height: 12%; }
+
+/* 「想い出す」の下の再生状況 */
+.progress {
+  position: absolute;
+  top: 58.5%;
+  left: 25%;
+  width: 50%;
+  text-align: center;
+  font-size: .85em;
+  opacity: 0;
+  transition: opacity .3s;
+}
+.progress.show { opacity: 1; }
+.bar {
+  height: 3px;
+  margin-top: .5em;
+  background: rgba(159, 141, 117, .25);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.bar i {
   display: block;
-  opacity: 0; /* 完全に透明 */
-}
-
-/* 想い出す（再生） */
-#btn-play {
-  top: 49%;
-  left: 35%;
-  width: 30%;
-  height: 14%;
-}
-
-/* 取り扱い説明書 */
-#btn-howto {
-  top: 88%;
-  left: 23%;
-  width: 55%;
-  height: 8%;
-}
-
-/* 公式LINE（後でURL差し替え） */
-#btn-line {
-  top: 97%;
-  left: 23%;
-  width: 55%;
-  height: 8%;
+  height: 100%;
+  width: 0;
+  background: var(--brown);
 }
 </style>
 </head>
 
 <body>
+<main class="screen" aria-label="思い出を再生する">
 
-<audio id="audioPlayer"></audio>
+  <!-- 想い出す（再生／一時停止） -->
+  <div id="play-ripple" class="ripple"></div>
+  <button id="btn-play" class="hit circle" type="button" aria-label="想い出す"
+          style="top:44%; left:39.4%; width:21.2%; height:12%;"></button>
 
-<!-- ボタン -->
-<a id="btn-play" class="btn" href="#"></a>
-<a id="btn-howto" class="btn" href="howto.html"></a>
-<a id="btn-line" class="btn" href="#" target="_blank"></a>
+  <div class="progress" id="progress">
+    <span id="time">0:00 / 0:00</span>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
 
+  <a id="btn-howto" class="hit" href="howto.html" aria-label="取り扱い説明書"
+     style="top:79.4%; left:26.9%; width:46.2%; height:4.2%;"></a>
+  <a id="btn-line" class="hit" href="#" data-line aria-label="OtoToki公式LINE"
+     style="top:88.2%; left:26.9%; width:46.2%; height:4.2%;"></a>
+
+  <div id="logo" class="hit circle" aria-hidden="true"
+       style="top:1.8%; left:82%; width:16%; height:9%;"></div>
+
+  <!-- まだ記憶されていないとき -->
+  <div class="overlay" id="empty">
+    <div class="card">
+      <p>まだ思い出が記憶されていません。<br>はじめに、声や動画を記憶しましょう。</p>
+      <a class="pill" href="upload.html" style="text-decoration:none">記憶する</a>
+    </div>
+  </div>
+</main>
+
+<script src="vc.js"></script>
 <script>
-const audioURL = localStorage.getItem("voiceURL");
-const player = document.getElementById("audioPlayer");
-const playBtn = document.getElementById("btn-play");
+const playBtn = document.getElementById('btn-play');
+const ripple = document.getElementById('play-ripple');
+const progress = document.getElementById('progress');
+const timeEl = document.getElementById('time');
+const barEl = document.getElementById('bar');
+let player = null;
 
-if (!audioURL) {
-  alert("登録された音声が見つかりません");
-  window.location.href = "upload.html";
-} else {
-  player.src = audioURL;
-}
+VC.load().then((rec) => {
+  if (!rec || !rec.blob) {
+    document.getElementById('empty').classList.add('show');
+    return;
+  }
+  // 動画でも音声だけを再生する（動画は画面に出さない）
+  const isVideo = (rec.type || '').startsWith('video/');
+  player = document.createElement(isVideo ? 'video' : 'audio');
+  player.id = 'player';
+  player.preload = 'auto';
+  player.setAttribute('playsinline', '');
+  player.src = URL.createObjectURL(rec.blob);
+  document.querySelector('.screen').appendChild(player);
 
-/* 想い出す → 再生 */
-playBtn.addEventListener("click", () => {
-  player.play();
+  const update = () => {
+    const d = player.duration;
+    timeEl.textContent = isFinite(d) && d > 0
+      ? `${VC.fmt(player.currentTime)} / ${VC.fmt(d)}`
+      : VC.fmt(player.currentTime);
+    barEl.style.width = (isFinite(d) && d > 0 ? (player.currentTime / d) * 100 : 0) + '%';
+  };
+  player.addEventListener('timeupdate', update);
+  player.addEventListener('loadedmetadata', update);
+  player.addEventListener('play', () => { ripple.classList.add('on'); progress.classList.add('show'); });
+  player.addEventListener('pause', () => ripple.classList.remove('on'));
+  player.addEventListener('ended', () => {
+    ripple.classList.remove('on');
+    player.currentTime = 0;
+    update();
+  });
+});
+
+/* 想い出す → 再生／もう一度押すと一時停止 */
+playBtn.addEventListener('click', () => {
+  if (!player) return;
+  if (player.paused) {
+    player.play().catch(() => VC.toast('再生できませんでした'));
+  } else {
+    player.pause();
+  }
 });
 </script>
-
 </body>
 </html>

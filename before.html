@@ -2,23 +2,15 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#efe7dd">
 <title>ボイスカプセル｜記憶する前に</title>
-
-<style>
-    body {
-        margin: 0;
-        padding: 0;
-        width: 100vw;
-        height: 100vh;
-        background-image: url('top5.jpg'); /* 記憶する前に */
-        background-size: cover;
-        background-position: center;
-        background-color: #f2e9df;
-    }
-</style>
-
+<link rel="stylesheet" href="vc.css">
+<style>:root { --bg: url('top5.jpg'); }</style>
 </head>
 <body>
+<main class="screen" aria-label="ボイスカプセル｜記憶する前に">
+  <a class="back" href="index.html" onclick="if (document.referrer.indexOf(location.origin) === 0) { history.back(); return false; }">‹ もどる</a>
+</main>
 </body>
 </html>
